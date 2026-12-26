@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     groq_base_url: str = "https://api.groq.com/openai/v1"
     groq_api_key: SecretStr | None = None
     groq_chat_model: str = "qwen/qwen3.8-27b"
+    groq_eval_candidate_models: list[str] = Field(default_factory=lambda: ["qwen/qwen3.8-27b", "openai/gpt-oss-120b"])
+    groq_eval_judge_model: str = "openai/gpt-oss-20b"
+    groq_eval_request_interval_s: float = Field(default=15.0, gt=0)
     groq_max_tokens: int = Field(default=4096, gt=0)
     groq_context_window: int = Field(default=10_000, gt=0)
 

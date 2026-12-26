@@ -32,6 +32,12 @@ import { Sidebar } from './components/Sidebar'
 import { Markdown } from './Markdown'
 
 const THEME_KEY = 'articleagent_theme'
+const TOOL_LABELS = new Map([
+  ['search_knowledge', 'Search indexed articles'],
+  ['list_articles', 'Browse articles'],
+  ['list_publications', 'List publications'],
+  ['add_publication', 'Add publication'],
+])
 
 const STARTER_PROMPTS = [
   { label: 'Synthesize findings', prompt: 'Synthesize the core findings and cited takeaways from my recent articles.' },
@@ -59,10 +65,12 @@ export default function App() {
   const [loadingHistory, setLoadingHistory] = useState(false)
   const [question, setQuestion] = useState('')
   const [loading, setLoading] = useState(false)
+  const [toolActivity, setToolActivity] = useState(null)
   const [copiedKey, setCopiedKey] = useState('')
   const [openSources, setOpenSources] = useState({})
 
   const messagesEndRef = useRef(null)
+  const revealPromptRef = useRef(false)
   const textareaRef = useRef(null)
   const abortRef = useRef(null)
 
@@ -161,8 +169,10 @@ export default function App() {
   }, [bootstrapWorkspace, handleSignOut])
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, loading])
+    if (!revealPromptRef.current || !messagesEndRef.current) return
+    revealPromptRef.current = false
+    messagesEndRef.current.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [messages])
 
   const handleNewChat = async () => {
     if (loading || !user) return
@@ -242,6 +252,7 @@ export default function App() {
     const text = promptText.trim()
     if (!text || loading || !user) return
 
+    revealPromptRef.current = true
     setMessages((curr) => [...curr, { role: 'user', content: text }])
     setQuestion('')
     if (textareaRef.current) textareaRef.current.style.height = 'auto'
@@ -278,6 +289,9 @@ export default function App() {
                 ]
               })
             }
+            if (data.type === 'tool_activity') {
+              setToolActivity(data)
+            }
             if (data.type === 'sources') {
               setMessages((curr) => {
                 const updated = [...curr]
@@ -286,6 +300,7 @@ export default function App() {
               })
             }
             if (data.type === 'token' || data.type === 'error') {
+              setToolActivity(null)
               setMessages((curr) => {
                 const updated = [...curr]
                 const last = updated[updated.length - 1]
@@ -325,6 +340,7 @@ export default function App() {
       })
     } finally {
       abortRef.current = null
+      setToolActivity(null)
       setLoading(false)
     }
   }
@@ -468,7 +484,7 @@ export default function App() {
                       </div>
                     )}
 
-                    {msg.role === 'assistant' && msg.content && (
+                    {msg.role === 'assistant' && msg.content && (!loading || idx !== messages.length - 1) && (
                       <div className="flex items-center flex-wrap gap-1.5 mt-1.5">
                         <button
                           type="button"
@@ -476,7 +492,7 @@ export default function App() {
                           className="h-5.5 px-2 rounded-full border border-line bg-soft hover:bg-highlight text-muted hover:text-ink text-[10.5px] font-mono inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Copy size={11} />
-                          <span>{copiedKey === `msg-${idx}` ? 'Copied' : 'Copy'}</span>
+                          <span>{copiedKey === `msg-${idx}` ? '✓' : ''}</span>
                         </button>
                         {msg.sources?.length > 0 && (() => {
                           const srcKey = msg.id || idx
@@ -508,7 +524,7 @@ export default function App() {
                       </div>
                     )}
 
-                    {msg.sources?.length > 0 && Boolean(openSources[msg.id || idx]) && (
+                    {msg.sources?.length > 0 && (!loading || idx !== messages.length - 1) && Boolean(openSources[msg.id || idx]) && (
                       <div className="mt-2 rounded-xl border border-line bg-soft p-2 flex flex-col gap-1">
                         {msg.sources.map((src, sIdx) => (
                           <a
@@ -527,7 +543,12 @@ export default function App() {
                   </div>
                 </div>
               ))}
-              {loading && !messages[messages.length - 1]?.content && (
+              {loading && toolActivity && (
+                <div role="status" className="my-5 rounded-xl border border-line bg-surface px-3.5 py-2 text-sm text-muted w-fit">
+                  {TOOL_LABELS.get(toolActivity.name) ?? 'Run tool'} · {toolActivity.status}
+                </div>
+              )}
+              {loading && !toolActivity && !messages[messages.length - 1]?.content && (
                 <div className="flex my-5 items-start">
                   <div aria-label="Assistant is typing" className="h-9.5 px-3.5 rounded-xl border border-line bg-surface flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-muted animate-bounce" />

@@ -3,6 +3,8 @@ import asyncio
 import sys
 import uuid
 
+sys.tracebacklimit = 0
+
 import inngest
 import inngest.fast_api
 import jwt

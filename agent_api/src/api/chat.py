@@ -231,6 +231,8 @@ async def chat(
                     ):
                         if event["type"] == "sources":
                             yield f"data: {json.dumps({'type': 'sources', 'sources': event['sources']}, ensure_ascii=False)}\n\n"
+                        elif event["type"] == "tool_activity":
+                            yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
                         elif event["type"] == "token":
                             if ttft_ms is None:
                                 ttft_ms = round((time.perf_counter() - started) * 1000, 2)

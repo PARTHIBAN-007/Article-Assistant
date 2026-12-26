@@ -74,12 +74,12 @@ function isTableSeparator(line) {
 
 function isBlockStart(line, nextLine = '') {
   return (
-    /^```/.test(line) ||
-    /^#{1,6}\s+/.test(line) ||
+    /^```[^\s`]*\s*$/.test(line.trim()) ||
+    /^#{1,6}\s+(.+)$/.test(line) ||
     /^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line) ||
     /^\s*>\s?/.test(line) ||
-    /^\s*[-*+]\s+/.test(line) ||
-    /^\s*\d+\.\s+/.test(line) ||
+    /^\s*[-*+]\s+(.+)$/.test(line) ||
+    /^\s*\d+\.\s+(.+)$/.test(line) ||
     (line.includes('|') && isTableSeparator(nextLine))
   )
 }
@@ -230,7 +230,8 @@ export function Markdown({ content }) {
       continue
     }
 
-    const paraLines = []
+    const paraLines = [line]
+    i += 1
     while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i], lines[i + 1] || '')) {
       paraLines.push(lines[i])
       i += 1

@@ -29,7 +29,7 @@ def get_embedding_client() -> EmbeddingClient:
     raise ValueError(f"Unsupported embedding provider: {settings.embedding_provider}")
 
 
-def get_chat_client(provider: str | None = None) -> ChatClient:
+def get_chat_client(provider: str | None = None, *, model_name: str | None = None) -> ChatClient:
     """Resolve and construct the configured ChatClient implementation."""
     settings = get_settings()
     selected = (provider or settings.chat_provider).strip().lower()
@@ -38,7 +38,7 @@ def get_chat_client(provider: str | None = None) -> ChatClient:
         return OpenRouterChatClient(
             base_url=settings.openrouter_base_url,
             api_key=_unwrap_secret(settings.openrouter_api_key),
-            model_name=settings.openrouter_chat_model,
+            model_name=model_name or settings.openrouter_chat_model,
             max_tokens=settings.openrouter_max_tokens,
             fallback_models=settings.openrouter_fallback_models,
         )
@@ -50,14 +50,14 @@ def get_chat_client(provider: str | None = None) -> ChatClient:
         return GroqChatClient(
             base_url=settings.groq_base_url,
             api_key=groq_api_key,
-            model_name=settings.groq_chat_model,
+            model_name=model_name or settings.groq_chat_model,
             max_tokens=settings.groq_max_tokens,
         )
 
     if selected == "ollama":
         return OllamaChatClient(
             base_url=settings.ollama_base_url,
-            model_name=settings.ollama_chat_model,
+            model_name=model_name or settings.ollama_chat_model,
             max_tokens=settings.ollama_chat_max_tokens,
         )
 

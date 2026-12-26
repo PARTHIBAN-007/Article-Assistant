@@ -27,6 +27,7 @@ class ChatClient(Protocol):
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
         prompt_client: Any = None,
+        tool_choice: str = "auto",
     ) -> AsyncIterator[dict[str, Any]]:
         """Stream one assistant turn, yielding token or tool_calls events."""
         ...
@@ -63,6 +64,7 @@ class OpenRouterChatClient:
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
         prompt_client: Any = None,
+        tool_choice: str = "auto",
     ) -> AsyncIterator[dict[str, Any]]:
         payload: dict[str, Any] = {
             "model": self._model,
@@ -73,7 +75,7 @@ class OpenRouterChatClient:
         }
         if tools:
             payload["tools"] = tools
-            payload["tool_choice"] = "auto"
+            payload["tool_choice"] = tool_choice
 
         tool_calls_by_index: dict[int, dict[str, Any]] = {}
         text_parts: list[str] = []
@@ -246,6 +248,7 @@ class GroqChatClient:
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
         prompt_client: Any = None,
+        tool_choice: str = "auto",
     ) -> AsyncIterator[dict[str, Any]]:
         payload: dict[str, Any] = {
             "model": self._model,
@@ -256,7 +259,7 @@ class GroqChatClient:
         }
         if tools:
             payload["tools"] = tools
-            payload["tool_choice"] = "auto"
+            payload["tool_choice"] = tool_choice
 
         tool_calls_by_index: dict[int, dict[str, Any]] = {}
         text_parts: list[str] = []
@@ -286,6 +289,29 @@ class GroqChatClient:
                             ) as response:
                                 if response.is_error:
                                     await response.aread()
+                                if response.status_code == 413 and not text_parts and not tool_calls_by_index and attempt < 2:
+                                    tool_limit = 1200 if attempt == 0 else 600
+                                    compacted = []
+                                    for message in payload["messages"]:
+                                        if message.get("role") != "tool":
+                                            compacted.append(message)
+                                            continue
+                                        content = message.get("content") or ""
+                                        try:
+                                            results = json.loads(content)
+                                        except json.JSONDecodeError:
+                                            results = None
+                                        if isinstance(results, list):
+                                            results = results[:2]
+                                            for result in results:
+                                                if isinstance(result, dict) and isinstance(result.get("text"), str):
+                                                    result["text"] = result["text"][:tool_limit // 2]
+                                            content = json.dumps(results, ensure_ascii=False)
+                                        compacted.append({**message, "content": content})
+                                    payload["messages"] = compacted
+                                    payload["max_tokens"] = min(payload["max_tokens"], 1024 if attempt == 0 else 512)
+                                    logger.warning("Groq rejected the payload size for {}; retrying with less tool context and output budget", self._model)
+                                    continue
                                 if response.status_code == 429 and not text_parts and not tool_calls_by_index and attempt < 2:
                                     logger.warning("Groq 429 on {}; retrying", self._model)
                                     await asyncio.sleep(0.5 * (attempt + 1))
@@ -407,6 +433,7 @@ class OllamaChatClient:
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
         prompt_client: Any = None,
+        tool_choice: str = "auto",
     ) -> AsyncIterator[dict[str, Any]]:
         payload: dict[str, Any] = {
             "model": self._model,
@@ -417,7 +444,7 @@ class OllamaChatClient:
         }
         if tools:
             payload["tools"] = tools
-            payload["tool_choice"] = "auto"
+            payload["tool_choice"] = tool_choice
 
         tool_calls_by_index: dict[int, dict[str, Any]] = {}
         text_parts: list[str] = []
